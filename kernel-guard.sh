@@ -65,6 +65,7 @@ usage() {
     cat <<'EOF'
 用法（无参数默认 status）：
   kernel-guard.sh status
+  kernel-guard.sh menu
   kernel-guard.sh verify RELEASE PACKAGE_DIR
   kernel-guard.sh install RELEASE PACKAGE_DIR [--apply]
   kernel-guard.sh keep-current
@@ -75,6 +76,33 @@ RELEASE 是 uname -r 使用的完整名称，例如 7.3.6+，不是上游版本�
 PACKAGE_DIR 必须含 SHA256SUMS 和且仅含该版本的 image/headers .deb。
 install 默认只校验和显示计划，--apply 才安装。脚本从不自动重启。
 EOF
+}
+menu() {
+    [[ -t 0 ]] || die '交互菜单需要终端；也可直接使用 --help 中的子命令。'
+    local choice release directory answer
+    while true; do
+        printf '\nKernel Guard（不会自动重启）\n1) 检查当前状态\n2) 校验内核包\n3) 安装已校验的内核包\n4) 设置一次性试启动\n5) 确认当前内核为默认\n6) 固定当前可用内核\n0) 退出\n'
+        read -r -p '请选择：' choice || return 0
+        case "$choice" in
+            0) return 0 ;;
+            1) status ;;
+            2|3)
+                read -r -p '完整内核 release：' release || return 0
+                read -r -p '软件包目录：' directory || return 0
+                main verify "$release" "$directory"
+                if [[ $choice == 3 ]]; then
+                    read -r -p '确认来源可信且要安装？输入 INSTALL：' answer || return 0
+                    if [[ $answer == INSTALL ]]; then main install "$release" "$directory" --apply; fi
+                fi
+                ;;
+            4|5)
+                read -r -p '完整内核 release：' release || return 0
+                if [[ $choice == 4 ]]; then main trial "$release"; else main confirm "$release"; fi
+                ;;
+            6) main keep-current ;;
+            *) printf '无效选择。\n' ;;
+        esac
+    done
 }
 status() {
     printf '当前运行：'; uname -r
@@ -92,6 +120,7 @@ main() {
     case "$cmd" in
         -h|--help|help) usage ;;
         status) status ;;
+        menu) [[ $# == 1 ]] || die 'menu 不需要参数。'; menu ;;
         verify)
             [[ $# == 3 ]] || die 'verify 需要 RELEASE PACKAGE_DIR。'
             version_ok "$2"
