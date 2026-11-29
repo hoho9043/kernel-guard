@@ -4,10 +4,42 @@
 
 这份工具针对实际遇到的故障：新内核安装成功，但在小内存 KVM VPS 上无法启动。当前可用内核必须保留；软件包校验成功**不代表硬件兼容或启动成功**。
 
+## 一键安装管理工具
+
+在 Debian/Ubuntu 上执行（需要先有 `curl`、`sudo`；root 用户可将 `sudo bash` 改为 `bash`）：
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/hoho9043/kernel-guard/main/install.sh | sudo bash
+```
+
+安装器只安装 **Kernel Guard 工具和 APT 依赖**，不是“自动升级内核”。安装后运行：
+
+```bash
+sudo kernel-guard menu
+# 或只读检查
+kernel-guard status
+```
+
+希望先审阅安装器时，可以下载后再执行：
+
+```bash
+curl -fL https://raw.githubusercontent.com/hoho9043/kernel-guard/main/install.sh -o install.sh
+less install.sh
+sudo bash install.sh
+```
+
+安装位置是 `/usr/local/bin/kernel-guard`，工具文件保存在 `/usr/local/lib/kernel-guard/releases/`。安装器固定下载确定的 Git 提交并核对内置 SHA256，校验失败不会替换已安装工具；旧工具版本和上次启动器保留用于人工回退。每次更新安装器中的固定提交时，也必须同步更新校验值并运行测试。
+
+公开 URL 的 `main/install.sh` 会随仓库维护更新；脚本自带的哈希不能替代对安装器本身的信任。如果要求完全固定版本，可将 URL 的 `main` 换成审核过的提交 SHA。没有建立 APT 仓库，不会添加第三方 APT 软件源或自动更新任务。
+
+默认通过 `apt-get` 安装 ca-certificates、curl、python3、psmisc、util-linux、initramfs-tools-core；不会升级全部系统，不会删除锁文件，不会安装任何 kernel image，不会修改 GRUB，也不会重启。存在包管理锁时不会强行解锁；APT 安装事务至多等待 60 秒后报错。
+
+隔离测试可用 `bash install.sh --prefix /absolute/test/path --skip-deps`，但此模式不替你安装依赖，也不意味着 macOS 或其他操作系统支持内核管理。
+
 ## 使用条件
 
 - Debian/Ubuntu、APT/dpkg、GRUB 2，使用常规 `update-grub` 菜单结构。
-- 需要 Bash、Python 3、`psmisc`（fuser）、`util-linux`（flock）、`initramfs-tools` 和 GRUB 工具。脚本不会自动安装依赖。
+- 需要 Bash、Python 3、`psmisc`（fuser）、`util-linux`（flock）、`initramfs-tools-core` 和已有 GRUB 工具。管理脚本不自动安装依赖，一键安装器可安装 APT 依赖。
 - 不适用于容器、供应商强制指定内核、systemd-boot 或直接 kernel boot。遇到不支持的菜单格式会停止。
 - 试启动前必须能使用供应商 VNC/串口控制台，并有备份。脚本**不能保证新内核挂死后自动重启**。
 
@@ -93,9 +125,9 @@ sudo bash kernel-guard.sh keep-current
 bash -n kernel-guard.sh
 python3 -m unittest discover -s tests -v
 # Linux 上另可运行：
-shellcheck kernel-guard.sh
+shellcheck kernel-guard.sh install.sh
 ```
 
 测试使用临时目录和模拟包元数据，不安装内核、不写系统 GRUB。CI 同样不执行内核安装。尚未经过真实 VPS 的完整“安装—试启动—确认”测试，发布前应先在可丢弃的 VM 验证。
 
-建议先建私有 GitHub 项目，使用 PR、固定版本标签和发布校验值管理变更；先不要提供 curl 管道直接执行，也不要自动构建并发布所谓“最新 stable + BBR3”。公开前补充虚拟机兼容性测试和发布签名策略。不要上传 VPS 密码、SSH 私钥、代理节点配置或现有服务器备份。
+项目已公开。通过 PR、固定提交和 CI 管理变更；一键入口仅安装工具，不自动构建或发布所谓“最新 stable + BBR3”。内核安装与真实试启动仍需在可丢弃 VM 上进一步验证。不要上传 VPS 密码、SSH 私钥、代理节点配置或现有服务器备份。

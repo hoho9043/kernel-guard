@@ -10,6 +10,6 @@ jobs:
       - name: Install static checker
         run: sudo apt-get update && sudo apt-get install --yes shellcheck
       - name: Shell syntax and lint
-        run: bash -n kernel-guard.sh && shellcheck kernel-guard.sh
+        run: bash -n kernel-guard.sh && bash -n install.sh && shellcheck kernel-guard.sh install.sh
       - name: Validation tests (no kernel installation)
         run: python3 -m unittest discover -s tests -v
