@@ -13,3 +13,7 @@ jobs:
         run: bash -n kernel-guard.sh && bash -n install.sh && shellcheck kernel-guard.sh install.sh
       - name: Validation tests (no kernel installation)
         run: python3 -m unittest discover -s tests -v
+      - name: HTTPS installer smoke test (temporary prefix only)
+        run: |
+          bash install.sh --prefix "$RUNNER_TEMP/kernel-guard-smoke" --skip-deps
+          "$RUNNER_TEMP/kernel-guard-smoke/bin/kernel-guard" --help
