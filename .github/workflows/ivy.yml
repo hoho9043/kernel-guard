@@ -23,6 +23,16 @@ jobs:
           mkdir linux
           tar xJf source.tar.xz -C linux --strip-components=1
           cd linux
+          # Preserve the additional tcp_disconnect reset introduced in 7.3.9.
+          python3 - <<'PY'
+          from pathlib import Path
+          patch = Path('../bbr.patch')
+          data = patch.read_bytes()
+          anchor = b' \ttp->rcv_ooopack = 0;\n+\ttp->fast_ack_mode = 0;'
+          assert data.count(anchor) == 1
+          data = data.replace(anchor, anchor + b'\n \ttp->rcv_collapse_credit = 0;')
+          patch.write_bytes(data.replace(b'@@ -3484,6 +3484,7 @@ int tcp_disconnect', b'@@ -3484,7 +3484,8 @@ int tcp_disconnect'))
+          PY
           git apply --check ../bbr.patch
           git apply ../bbr.patch
           test "$(make -s kernelversion)" = 7.3.9
