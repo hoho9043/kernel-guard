@@ -15,7 +15,7 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update -qq
-          sudo apt-get install -y gcc-13 flex bison libelf-dev libssl-dev bc dwarves debhelper rsync cpio kmod libdw-dev
+          sudo apt-get install -y build-essential gcc-13 flex bison libelf-dev libssl-dev bc dwarves debhelper rsync cpio kmod libdw-dev
           mkdir linux
           curl -fsSL --retry 3 https://codeload.github.com/google/bbr/tar.gz/90210de4b779d40496dee0b89081780eeddf2a60 | tar xz -C linux --strip-components=1
           cd linux
@@ -25,7 +25,7 @@ jobs:
           export KCFLAGS="-march=x86-64 -mtune=generic -mno-bmi -mno-bmi2 -mno-avx -mno-avx2"
           make CC=gcc-13 olddefconfig
           grep -Fx CONFIG_TCP_CONG_BBR=y .config
-          make CC=gcc-13 -j"$(nproc)" bindeb-pkg > ../build.log 2>&1 || { tail -80 ../build.log; exit 1; }
+          make CC=gcc-13 -j"$(nproc)" bindeb-pkg 2>&1 | awk 'NR % 250 == 0 || /error:|Error |dpkg-|warning:|failed/ { print; fflush() }'
           objdump -d -j .init.text vmlinux > ../init.asm
           if grep -E '\b(shlx|shrx|sarx|bzhi|mulx|rorx|pdep|pext)\b' ../init.asm; then exit 1; fi
           cd ..
