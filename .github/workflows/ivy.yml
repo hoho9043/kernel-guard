@@ -1,0 +1,42 @@
+name: Build BBR v3 generic x86-64
+on:
+  push:
+    branches: [codex/bbr-ivybridge]
+    paths: [.github/workflows/ivy.yml]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    steps:
+      - name: Compile and check early boot instructions
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y gcc-13 flex bison libelf-dev libssl-dev bc dwarves debhelper rsync cpio kmod libdw-dev
+          mkdir linux
+          curl -fsSL --retry 3 https://codeload.github.com/google/bbr/tar.gz/90210de4b779d40496dee0b89081780eeddf2a60 | tar xz -C linux --strip-components=1
+          cd linux
+          curl -fsSL --retry 3 https://raw.githubusercontent.com/Naochen2799/Latest-Kernel-BBR3/df80dff3abc067231cf2176abea33793e12610d6/.config -o .config
+          scripts/config --enable GENERIC_CPU --enable TCP_CONG_BBR --disable LOCALVERSION_AUTO --set-str LOCALVERSION "-bbr3-generic" --set-str SYSTEM_TRUSTED_KEYS "" --set-str SYSTEM_REVOCATION_KEYS "" --disable DEBUG_INFO_BTF --enable DEBUG_INFO_NONE
+          export CC=gcc-13
+          export KCFLAGS="-march=x86-64 -mtune=generic -mno-bmi -mno-bmi2 -mno-avx -mno-avx2"
+          make CC=gcc-13 olddefconfig
+          grep -Fx CONFIG_TCP_CONG_BBR=y .config
+          make CC=gcc-13 -j"$(nproc)" bindeb-pkg > ../build.log 2>&1 || { tail -80 ../build.log; exit 1; }
+          objdump -d -j .init.text vmlinux > ../init.asm
+          if grep -E '\b(shlx|shrx|sarx|bzhi|mulx|rorx|pdep|pext)\b' ../init.asm; then exit 1; fi
+          cd ..
+          mkdir packages
+          cp linux-image-*generic*.deb linux-headers-*generic*.deb packages/
+          cp linux/.config packages/build.config
+          cd packages
+          sha256sum *.deb build.config > SHA256SUMS
+          cat SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bbr3-generic-amd64
+          path: packages/
+          if-no-files-found: error
