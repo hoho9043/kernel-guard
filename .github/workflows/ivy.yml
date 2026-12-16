@@ -15,7 +15,7 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update -qq
-          sudo apt-get install -y build-essential libssl-dev libelf-dev python3-setuptools gawk zstd gcc-13 flex bison libelf-dev libssl-dev bc dwarves debhelper rsync cpio kmod libdw-dev
+          sudo apt-get install -y build-essential python3-setuptools gawk zstd gcc-13 flex bison libelf-dev libssl-dev bc dwarves debhelper rsync cpio kmod libdw-dev
           curl -fsSL --retry 3 https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-7.3.9.tar.xz -o source.tar.xz
           echo "0b4e36affa68dcfe85fee4575e1760060fbf5d47b1794d63f9509c1a5dcc34ae  source.tar.xz" | sha256sum -c -
           curl -fsSL --retry 3 https://raw.githubusercontent.com/byJoey/Actions-bbr-v3/59ba3f093e7e68e4d0afeb31a41f2e9a7330f8fe/patches/bbrv3-linux-7.3.patch -o bbr.patch
@@ -26,28 +26,7 @@ jobs:
           git apply --check ../bbr.patch
           git apply ../bbr.patch
           test "$(make -s kernelversion)" = 7.3.9
-          grep -E '^#define BBR_VERSION[[:space:]]+3          curl -fsSL --retry 3 https://raw.githubusercontent.com/Naochen2799/Latest-Kernel-BBR3/df80dff3abc067231cf2176abea33793e12610d6/.config -o .config
-          scripts/config --enable GENERIC_CPU --enable TCP_CONG_BBR --disable LOCALVERSION_AUTO --set-str LOCALVERSION "-bbr3-generic" --set-str SYSTEM_TRUSTED_KEYS "" --set-str SYSTEM_REVOCATION_KEYS "" --disable DEBUG_INFO_BTF --enable DEBUG_INFO_NONE
-          export CC=gcc-13
-          export KCFLAGS="-march=x86-64 -mtune=generic -mno-bmi -mno-bmi2 -mno-avx -mno-avx2"
-          make CC=gcc-13 olddefconfig
-          grep -Fx CONFIG_TCP_CONG_BBR=y .config
-          make CC=gcc-13 -j"$(nproc)" bindeb-pkg 2>&1 | awk 'NR % 250 == 0 || /error:|Error |dpkg-|warning:|failed/ { print; fflush() }'
-          objdump -d -j .init.text vmlinux > ../init.asm
-          if grep -E '\b(shlx|shrx|sarx|bzhi|mulx|rorx|pdep|pext)\b' ../init.asm; then exit 1; fi
-          cd ..
-          mkdir packages
-          cp linux-image-*generic*.deb linux-headers-*generic*.deb packages/
-          cp linux/.config packages/build.config
-          cd packages
-          sha256sum *.deb build.config > SHA256SUMS
-          cat SHA256SUMS
-      - uses: actions/upload-artifact@v4
-        with:
-          name: linux-7.3.9-bbr3-generic-amd64
-          path: packages/
-          if-no-files-found: error
- net/ipv4/tcp_bbr.c
+          grep -E '^#define BBR_VERSION[[:space:]]+3$' net/ipv4/tcp_bbr.c
           curl -fsSL --retry 3 https://raw.githubusercontent.com/Naochen2799/Latest-Kernel-BBR3/df80dff3abc067231cf2176abea33793e12610d6/.config -o .config
           scripts/config --enable GENERIC_CPU --enable TCP_CONG_BBR --disable LOCALVERSION_AUTO --set-str LOCALVERSION "-bbr3-generic" --set-str SYSTEM_TRUSTED_KEYS "" --set-str SYSTEM_REVOCATION_KEYS "" --disable DEBUG_INFO_BTF --enable DEBUG_INFO_NONE
           export CC=gcc-13
@@ -66,6 +45,6 @@ jobs:
           cat SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
-          name: bbr3-generic-amd64
+          name: linux-7.3.9-bbr3-generic-amd64
           path: packages/
           if-no-files-found: error
